@@ -1,80 +1,283 @@
 import SwiftUI
 
 struct ContentView: View {
-
+    @Environment(\.roadRulesBackdrop) private var backdrop
+    @AppStorage("roadRulesBackdrop") private var backdropRaw: String = RoadRulesBackdropStyle.cobaltHorizon.rawValue
     @AppStorage("bestScore") private var bestScore = 0
     @AppStorage("testsTaken") private var testsTaken = 0
+    @AppStorage("totalScore") private var totalScore = 0
+    @AppStorage("missedQuestions") private var missedQuestionsData = ""
+
+    @State private var selectedCategory: QuestionCategory = .all
+    @State private var questionCount: Int = 15
+
+    private var averageScore: Int {
+        testsTaken == 0 ? 0 : totalScore / testsTaken
+    }
+
+    private var missedCount: Int {
+        missedQuestionsData
+            .split(separator: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .count
+    }
 
     var body: some View {
-
         NavigationStack {
-
             ZStack {
+                RoadRulesBackdrop(style: backdrop)
 
-                LinearGradient(
-                    colors: [.purple, .blue],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-
-                VStack(spacing: 20) {
-
-                    Text("🚦 Illinois Permit Prep")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .foregroundColor(.white)
-
-                    VStack(spacing: 10) {
-
-                        Text("🏆 Best Score: \(bestScore)%")
-
-                        Text("📚 Tests Taken: \(testsTaken)")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        headerSection
+                        readinessCard
+                        practiceLaunchCard
+                        studyGrid
                     }
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .cornerRadius(20)
-
-                    Spacer()
-
-                    NavigationLink("📝 Practice Test") {
-                        PracticeTestView()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    NavigationLink("🚦 Road Signs") {
-                        RoadSignsView()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    NavigationLink("📊 Statistics") {
-                        StatisticsView()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    
-                    NavigationLink("📖 Study Mode") {
-                        StudyModeView()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    NavigationLink("📖 Study Guide") {
-                        Text("Study Guide Coming Soon")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-
-                    Spacer()
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: 740)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding()
+                .roadRulesInteractiveScroll()
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        ForEach(RoadRulesBackdropStyle.allCases) { style in
+                            Button {
+                                backdropRaw = style.rawValue
+                            } label: {
+                                if style == backdrop {
+                                    Label(style.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Text(style.rawValue)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Theme", systemImage: "sparkles")
+                            .font(RoadRulesType.caption.weight(.semibold))
+                    }
+                }
             }
         }
     }
-}
 
-#Preview {
-    ContentView()
+    // MARK: - Header
+
+    private var headerSection: some View {
+        HStack(spacing: 14) {
+            RoadRulesEmblem(size: 54)
+            VStack(alignment: .leading, spacing: 3) {
+                RoadRulesEyebrow(text: "Illinois Rules of the Road")
+                Text("Road Rules 2026")
+                    .font(RoadRulesType.displayTitle)
+                    .foregroundStyle(RoadRulesPalette.inkPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text("Fresh permit questions generated every session")
+                    .font(RoadRulesType.caption)
+                    .foregroundStyle(RoadRulesPalette.inkSecondary)
+            }
+            Spacer()
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: - Stats Overview Card
+
+    private var readinessCard: some View {
+        RoadRulesGlassCard(padding: 16) {
+            HStack(spacing: 0) {
+                statColumn(title: "Best Score", value: "\(bestScore)%", tint: RoadRulesPalette.verified)
+                dividerLine
+                statColumn(title: "Average", value: "\(averageScore)%", tint: backdrop.accent)
+                dividerLine
+                statColumn(title: "Tests", value: "\(testsTaken)", tint: RoadRulesPalette.inkPrimary)
+                dividerLine
+                statColumn(
+                    title: "To Review",
+                    value: "\(missedCount)",
+                    tint: missedCount > 0 ? RoadRulesPalette.caution : RoadRulesPalette.verified
+                )
+            }
+        }
+    }
+
+    private func statColumn(title: String, value: String, tint: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+            Text(title)
+                .font(RoadRulesType.caption)
+                .foregroundStyle(RoadRulesPalette.inkSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var dividerLine: some View {
+        Rectangle()
+            .fill(RoadRulesPalette.glassWellBorder)
+            .frame(width: 1, height: 34)
+    }
+
+    // MARK: - Dynamic Practice Test Hero Card
+
+    private var practiceLaunchCard: some View {
+        RoadRulesGlassCard(accentBorder: backdrop.accent.opacity(0.45), padding: 18) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        RoadRulesEyebrow(text: "Dynamic Permit Test")
+                        Text("Practice Exam")
+                            .font(RoadRulesType.sectionTitle)
+                            .foregroundStyle(RoadRulesPalette.inkPrimary)
+                    }
+                    Spacer()
+                    RoadRulesGlassPill(text: "Fresh Set", tint: backdrop.accent)
+                }
+
+                Text("Each run builds a new test with varied scenarios, shuffled options, and missed-rule priority so you learn the rules instead of memorizing answers.")
+                    .font(RoadRulesType.subhead)
+                    .foregroundStyle(RoadRulesPalette.inkSecondary)
+                    .lineSpacing(3)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(QuestionCategory.allCases) { category in
+                                let isSelected = selectedCategory == category
+                                Button {
+                                    selectedCategory = category
+                                } label: {
+                                    Label(category.rawValue, systemImage: category.symbol)
+                                        .font(RoadRulesType.caption.weight(.semibold))
+                                        .foregroundStyle(isSelected ? Color.white : RoadRulesPalette.inkSecondary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .roadRulesGlassAction(prominent: isSelected, tint: isSelected ? backdrop.accent : nil)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        Picker("Length", selection: $questionCount) {
+                            Text("10 Questions").tag(10)
+                            Text("15 Questions").tag(15)
+                            Text("25 Questions").tag(25)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                }
+
+                RoadRulesGlassContainer {
+                    NavigationLink {
+                        PracticeTestView(category: selectedCategory, questionCount: questionCount)
+                    } label: {
+                        HStack {
+                            Image(systemName: "play.fill")
+                            Text("Start Fresh Practice Test")
+                            Spacer()
+                            Image(systemName: "arrow.right")
+                        }
+                        .font(RoadRulesType.bodyMedium.weight(.semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 13)
+                        .frame(maxWidth: .infinity)
+                        .roadRulesGlassAction(prominent: true, tint: backdrop.accent, cornerRadius: 16)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: - 2x2 Navigation Grid
+
+    private var studyGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+            NavigationLink {
+                StudyModeView()
+            } label: {
+                homeTile(
+                    title: "Flashcards",
+                    subtitle: "Active rule recall",
+                    icon: "rectangle.on.rectangle.angled",
+                    tint: backdrop.accent
+                )
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                RoadSignsView()
+            } label: {
+                homeTile(
+                    title: "Road Signs",
+                    subtitle: "Shapes & signals",
+                    icon: "octagon.fill",
+                    tint: RoadRulesPalette.caution
+                )
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                StatisticsView()
+            } label: {
+                homeTile(
+                    title: "Progress & Mistakes",
+                    subtitle: missedCount == 0 ? "All caught up" : "\(missedCount) to review",
+                    icon: "chart.bar.xaxis",
+                    tint: RoadRulesPalette.verified
+                )
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                StudyGuideView()
+            } label: {
+                homeTile(
+                    title: "Study Guide",
+                    subtitle: "Quick Illinois rules",
+                    icon: "book.pages",
+                    tint: backdrop.accent
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func homeTile(title: String, subtitle: String, icon: String, tint: Color) -> some View {
+        RoadRulesGlassCard(padding: 16, cornerRadius: 20, interactive: true) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(tint.opacity(0.16)))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(RoadRulesPalette.inkMuted)
+                }
+                Text(title)
+                    .font(RoadRulesType.cardHeading)
+                    .foregroundStyle(RoadRulesPalette.inkPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text(subtitle)
+                    .font(RoadRulesType.caption)
+                    .foregroundStyle(RoadRulesPalette.inkSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        }
+    }
 }

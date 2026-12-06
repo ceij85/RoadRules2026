@@ -1,96 +1,127 @@
 import SwiftUI
 
 struct StatisticsView: View {
+    @Environment(\.roadRulesBackdrop) private var backdrop
 
     @AppStorage("bestScore") private var bestScore = 0
     @AppStorage("lastScore") private var lastScore = 0
     @AppStorage("testsTaken") private var testsTaken = 0
     @AppStorage("totalScore") private var totalScore = 0
-    @AppStorage("missedQuestions") private var missedQuestionsData = ""
-    
-    var averageScore: Int {
+    @AppStorage("cardsViewed") private var cardsViewed = 0
 
-        if testsTaken == 0 {
-            return 0
-        }
+    private var averageScore: Int {
+        testsTaken == 0 ? 0 : totalScore / testsTaken
+    }
 
-        return totalScore / testsTaken
+    private var missedCount: Int {
+        MissedQuestionStore.loadEntries().count
     }
 
     var body: some View {
-
         ZStack {
+            RoadRulesBackdrop(style: backdrop)
 
-            LinearGradient(
-                colors: [.purple, .blue],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    RoadRulesGlassCard(padding: 18) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            RoadRulesEyebrow(text: "Performance Summary")
 
-            VStack(spacing: 20) {
+                            HStack(spacing: 12) {
+                                metricBox(title: "Best Score", value: "\(bestScore)%", tint: RoadRulesPalette.verified)
+                                metricBox(title: "Last Score", value: "\(lastScore)%", tint: backdrop.accent)
+                            }
+                            HStack(spacing: 12) {
+                                metricBox(title: "Average", value: "\(averageScore)%", tint: backdrop.accent)
+                                metricBox(title: "Tests Taken", value: "\(testsTaken)", tint: RoadRulesPalette.inkPrimary)
+                            }
+                        }
+                    }
 
-                Text("📊 Statistics")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
+                    RoadRulesGlassCard(padding: 18) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            RoadRulesEyebrow(text: "Milestones")
 
-                VStack(spacing: 12) {
+                            achievementRow(title: "First Practice Test", unlocked: testsTaken >= 1, icon: "flag.checkered")
+                            achievementRow(title: "Consistent Prep (5 Tests)", unlocked: testsTaken >= 5, icon: "flame.fill")
+                            achievementRow(title: "Permit Ready (80%+)", unlocked: bestScore >= 80, icon: "checkmark.shield.fill")
+                            achievementRow(title: "Honor Roll (90%+)", unlocked: bestScore >= 90, icon: "star.fill")
+                            achievementRow(title: "Perfect Score (100%)", unlocked: bestScore == 100, icon: "crown.fill")
+                            achievementRow(title: "Flashcard Explorer (15 Cards)", unlocked: cardsViewed >= 15, icon: "rectangle.stack.fill")
+                        }
+                    }
 
-                    Text("🏆 Best Score: \(bestScore)%")
-
-                    Text("📈 Last Score: \(lastScore)%")
-
-                    Text("📚 Tests Taken: \(testsTaken)")
-                    
-                    Text("📊 Average Score: \(averageScore)%")
-                    
+                    RoadRulesGlassContainer {
+                        NavigationLink {
+                            ReviewMissedQuestionsView()
+                        } label: {
+                            HStack {
+                                Image(systemName: "book.fill")
+                                    .foregroundStyle(missedCount > 0 ? RoadRulesPalette.caution : RoadRulesPalette.verified)
+                                Text(missedCount == 0 ? "Review Missed Questions" : "Review \(missedCount) Missed \(missedCount == 1 ? "Rule" : "Rules")")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(RoadRulesType.bodyMedium.weight(.semibold))
+                            .foregroundStyle(RoadRulesPalette.inkPrimary)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity)
+                            .roadRulesGlassAction(
+                                prominent: false,
+                                tint: missedCount > 0 ? RoadRulesPalette.caution : backdrop.accent,
+                                cornerRadius: 18
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .padding()
-                .background(.ultraThinMaterial)
-                .cornerRadius(20)
-                VStack(alignment: .leading, spacing: 10) {
-
-                    Text("🏅 Achievements")
-                        .font(.title2)
-                        .fontWeight(.bold)
-
-                    if testsTaken >= 1 {
-                        Text("✅ First Quiz")
-                    }
-
-                    if testsTaken >= 5 {
-                        Text("✅ Quiz Master (5 Tests)")
-                    }
-
-                    if bestScore >= 90 {
-                        Text("✅ Scored 90%")
-                    }
-
-                    if bestScore == 100 {
-                        Text("✅ Perfect Score")
-                    }
-                }
-                .padding()
-                .background(.ultraThinMaterial)
-                .cornerRadius(20)
-
-                Spacer()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
-            NavigationLink {
-                ReviewMissedQuestionsView()
-            } label: {
-                Label(
-                    "Review Missed Questions",
-                    systemImage: "book.fill"
+            .roadRulesInteractiveScroll()
+        }
+        .navigationTitle("Progress & Mistakes")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func metricBox(title: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(RoadRulesType.caption)
+                .foregroundStyle(RoadRulesPalette.inkSecondary)
+            Text(value)
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(RoadRulesPalette.glassWellFill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(RoadRulesPalette.glassWellBorder, lineWidth: 0.7)
                 )
+        )
+    }
+
+    private func achievementRow(title: String, unlocked: Bool, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: unlocked ? icon : "circle")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(unlocked ? RoadRulesPalette.verified : RoadRulesPalette.inkMuted)
+                .frame(width: 24)
+            Text(title)
+                .font(RoadRulesType.subhead)
+                .foregroundStyle(unlocked ? RoadRulesPalette.inkPrimary : RoadRulesPalette.inkMuted)
+            Spacer()
+            if unlocked {
+                RoadRulesGlassPill(text: "Unlocked", tint: RoadRulesPalette.verified)
             }
-            .padding(.top, 25)
-            .padding()
         }
     }
-}
-
-#Preview {
-    StatisticsView()
 }
