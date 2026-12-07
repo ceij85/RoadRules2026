@@ -13,7 +13,7 @@ enum IllinoisQuestionGenerator {
     // MARK: - Public Test & Study Generation
 
     static func generatePracticeTest(
-        count: Int = 15,
+        count: Int = 35,
         category: QuestionCategory = .all,
         prioritizeWeakConcepts: Bool = true
     ) -> [Question] {

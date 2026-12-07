@@ -9,7 +9,12 @@ struct ContentView: View {
     @AppStorage("missedQuestions") private var missedQuestionsData = ""
 
     @State private var selectedCategory: QuestionCategory = .all
-    @State private var questionCount: Int = 15
+    @State private var questionCount: Int = 35
+    @State private var showThemePicker = false
+
+    private var activeBackdrop: RoadRulesBackdropStyle {
+        RoadRulesBackdropStyle(rawValue: backdropRaw) ?? .cobaltHorizon
+    }
 
     private var averageScore: Int {
         testsTaken == 0 ? 0 : totalScore / testsTaken
@@ -25,7 +30,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                RoadRulesBackdrop(style: backdrop)
+                RoadRulesBackdrop(style: activeBackdrop)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -43,23 +48,20 @@ struct ContentView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        ForEach(RoadRulesBackdropStyle.allCases) { style in
-                            Button {
-                                backdropRaw = style.rawValue
-                            } label: {
-                                if style == backdrop {
-                                    Label(style.rawValue, systemImage: "checkmark")
-                                } else {
-                                    Text(style.rawValue)
-                                }
-                            }
-                        }
+                    Button {
+                        showThemePicker = true
                     } label: {
                         Label("Theme", systemImage: "sparkles")
                             .font(RoadRulesType.caption.weight(.semibold))
                     }
                 }
+            }
+            .sheet(isPresented: $showThemePicker) {
+                themePickerSheet
+                    .environment(\.roadRulesBackdrop, activeBackdrop)
+                    .tint(activeBackdrop.accent)
+                    .preferredColorScheme(activeBackdrop.prefersLightAppearance ? .light : .dark)
+                    .presentationDetents([.medium, .large])
             }
         }
     }
@@ -168,9 +170,9 @@ struct ContentView: View {
 
                     HStack(spacing: 10) {
                         Picker("Length", selection: $questionCount) {
-                            Text("10 Questions").tag(10)
-                            Text("15 Questions").tag(15)
-                            Text("25 Questions").tag(25)
+                            Text("15 Quick").tag(15)
+                            Text("25 Study").tag(25)
+                            Text("35 Official").tag(35)
                         }
                         .pickerStyle(.segmented)
                     }
@@ -278,6 +280,78 @@ struct ContentView: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        }
+    }
+
+    private var themePickerSheet: some View {
+        NavigationStack {
+            ZStack {
+                RoadRulesBackdrop(style: activeBackdrop)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Choose an optical Liquid Glass or daylight paper space.")
+                            .font(RoadRulesType.caption)
+                            .foregroundStyle(RoadRulesPalette.inkSecondary)
+
+                        ForEach(RoadRulesBackdropStyle.allCases) { style in
+                            let selected = style == activeBackdrop
+                            Button {
+                                backdropRaw = style.rawValue
+                            } label: {
+                                RoadRulesGlassCard(
+                                    accentBorder: selected ? style.accent.opacity(0.65) : nil,
+                                    padding: 14,
+                                    cornerRadius: 16,
+                                    interactive: true
+                                ) {
+                                    HStack(spacing: 14) {
+                                        Circle()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [style.accent, style.secondaryGlow],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                )
+                                            )
+                                            .frame(width: 28, height: 28)
+                                            .overlay(
+                                                Circle()
+                                                    .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+                                            )
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(style.rawValue)
+                                                .font(RoadRulesType.cardHeading)
+                                                .foregroundStyle(RoadRulesPalette.inkPrimary)
+                                            Text(style.prefersLightAppearance ? "Light paper surface" : "Clear Liquid Glass")
+                                                .font(RoadRulesType.caption)
+                                                .foregroundStyle(RoadRulesPalette.inkSecondary)
+                                        }
+
+                                        Spacer()
+
+                                        if selected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.title3)
+                                                .foregroundStyle(style.accent)
+                                        }
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("Appearance")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showThemePicker = false }
+                        .foregroundStyle(activeBackdrop.accent)
+                }
+            }
         }
     }
 }

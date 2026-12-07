@@ -12,7 +12,7 @@ struct PracticeTestView: View {
     @State private var selectedAnswer: String? = nil
     @State private var quizComplete = false
 
-    init(category: QuestionCategory = .all, questionCount: Int = 15) {
+    init(category: QuestionCategory = .all, questionCount: Int = 35) {
         self.category = category
         self.questionCount = questionCount
         _quizQuestions = State(
