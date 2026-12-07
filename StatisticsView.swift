@@ -8,6 +8,7 @@ struct StatisticsView: View {
     @AppStorage("testsTaken") private var testsTaken = 0
     @AppStorage("totalScore") private var totalScore = 0
     @AppStorage("cardsViewed") private var cardsViewed = 0
+    @State private var showResetConfirm = false
 
     private var averageScore: Int {
         testsTaken == 0 ? 0 : totalScore / testsTaken
@@ -75,6 +76,28 @@ struct StatisticsView: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    RoadRulesGlassCard(padding: 16) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            RoadRulesEyebrow(text: "Classroom & Privacy")
+                            Text("Runs 100% offline with zero student accounts, zero ads, and zero personal data collected. Independent study prep aligned with the Illinois Rules of the Road (not an official Secretary of State or CPS exam).")
+                                .font(RoadRulesType.caption)
+                                .foregroundStyle(RoadRulesPalette.inkSecondary)
+                                .lineSpacing(3)
+
+                            Button {
+                                showResetConfirm = true
+                            } label: {
+                                Label("Clear Device Progress", systemImage: "arrow.counterclockwise")
+                                    .font(RoadRulesType.caption.weight(.semibold))
+                                    .foregroundStyle(RoadRulesPalette.caution)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .roadRulesGlassAction(tint: RoadRulesPalette.caution)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
@@ -85,6 +108,22 @@ struct StatisticsView: View {
         }
         .navigationTitle("Progress & Mistakes")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Reset all scores and missed questions on this device?",
+            isPresented: $showResetConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Device Progress", role: .destructive) {
+                bestScore = 0
+                lastScore = 0
+                testsTaken = 0
+                totalScore = 0
+                cardsViewed = 0
+                MissedQuestionStore.clearAll()
+                UserDefaults.standard.removeObject(forKey: "illinois_recent_concepts_v1")
+            }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     private func metricBox(title: String, value: String, tint: Color) -> some View {
